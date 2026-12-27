@@ -1,0 +1,236 @@
+<header class="topbar">
+  <div class="brand">
+    <h1>Treino de dominó</h1>
+  </div>
+  <div class="settings">
+    <div class="group" role="group" aria-label="Dificuldade">
+      <span>Dificuldade</span>
+      <div class="seg">
+      @for (l of levels; track l[0]) {
+        <button type="button" [class.on]="level() === l[0]" [attr.aria-pressed]="level() === l[0]" [title]="l[2]" (click)="level.set(l[0])">{{ l[1] }}</button>
+      }
+      </div>
+    </div>
+    <div class="group" role="group" aria-label="Treino">
+      <span>Treino</span>
+      <div class="seg">
+        <button type="button" [class.on]="countingOnly()" [attr.aria-pressed]="countingOnly()" title="Perguntas de contagem com a mesa à vista" (click)="countingOnly.set(true)">Contagem</button>
+        <button type="button" [class.on]="!countingOnly()" [attr.aria-pressed]="!countingOnly()" title="Todas as perguntas com a mesa coberta" (click)="countingOnly.set(false)">Memória</button>
+      </div>
+    </div>
+    <div class="group" role="group" aria-label="Pergunta a cada vez">
+      <span>Pergunta a cada vez</span>
+      <div class="seg">
+      @for (q of quizOptions; track q[0]) {
+        <button type="button" [class.on]="quizEvery() === q[0]" [attr.aria-pressed]="quizEvery() === q[0]" (click)="quizEvery.set(q[0])">{{ q[1] }}</button>
+      }
+      </div>
+    </div>
+    <div class="group" role="group" aria-label="Ritmo">
+      <span>Ritmo</span>
+      <div class="seg">
+      @for (s of speeds; track s[0]) {
+        <button type="button" [class.on]="delay() === s[0]" [attr.aria-pressed]="delay() === s[0]" (click)="setSpeed(s[0])">{{ s[1] }}</button>
+      }
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="scoreboard" aria-label="Placar">
+  <span>Nós <b>{{ score()[0] }}</b></span>
+  <span>Eles <b>{{ score()[1] }}</b></span>
+  <span class="ends">Pontas
+    <b>@if (ends() && (!question() || countingOnly())) { {{ ends()![0] }} e {{ ends()![1] }} } @else { – }</b>
+  </span>
+</section>
+
+<main class="felt" [style.--tile.px]="tableTile()">
+  @for (seat of seats; track seat.player) {
+    <div class="seat {{ seat.place }}" [class.us]="seat.player === 2" [class.them]="seat.player !== 2" [class.active]="!over() && round().turn === seat.player">
+      <div class="badge" [attr.data-turn]="seat.player">
+        <span>
+          <strong>{{ names[seat.player] }}</strong>
+          <small>{{ round().hands[seat.player].length }} {{ round().hands[seat.player].length === 1 ? 'pedra' : 'pedras' }}</small>
+        </span>
+      </div>
+      <div class="backs" aria-hidden="true">
+        @for (t of round().hands[seat.player]; track $index) { <span [style.--i]="$index"></span> }
+      </div>
+      @if (!question() && !over() && lastActions()[seat.player]; as ev) {
+        <span class="bubble" [class.passed]="!ev.tile">
+          @if (ev.tile) { jogou {{ label(ev.tile) }} } @else { passou }
+        </span>
+      }
+    </div>
+  }
+
+  @if (!over()) {
+    <div class="marker" aria-hidden="true" [style.transform]="'translate(' + marker().x + 'px, ' + marker().y + 'px)'">
+      @for (turn of [round().turn]; track turn) {
+        <span class="chip-tile"><app-tile [a]="0" [b]="0" [vertical]="true" /></span>
+      }
+    </div>
+  }
+
+  <div class="board" aria-label="Mesa">
+    @if (!question() && !over() && justPassed(); as p) {
+      <p class="pass-alert" role="status"><b>{{ names[p.player] }}</b> passou: {{ p.text }}</p>
+    }
+    @if (over() || (question() && countingOnly())) {
+      <div class="chain">
+        @for (t of round().chain; track $index) {
+          <app-tile [a]="t.left" [b]="t.right" [vertical]="t.left === t.right" [class.last]="isLast(t.left, t.right)" />
+        }
+      </div>
+    }
+    @if (over(); as result) {
+      <div class="panel">
+        <span class="muted">{{ result.reason }}@if (result.player !== null) { · {{ names[result.player] }} }</span>
+        <h2>
+          @if (champion() >= 0) {
+            {{ champion() === 0 ? 'Sua dupla venceu a partida!' : 'Os adversários venceram.' }}
+          } @else if (result.team === null) {
+            Empate
+          } @else {
+            {{ result.team === 0 ? 'Ponto da sua dupla' : 'Ponto dos adversários' }} +{{ result.points }}
+          }
+        </h2>
+        @for (p of others; track p) {
+          <div class="reveal">
+            <span>{{ names[p] }}</span>
+            @for (t of round().hands[p]; track label(t)) { <app-tile [a]="t.a" [b]="t.b" /> } @empty { <em class="muted">bateu</em> }
+          </div>
+        }
+        <p class="muted">Você conferiu as inferências {{ peeks() }} vez(es).</p>
+        <button type="button" class="primary" (click)="newRound()">{{ champion() >= 0 ? 'Nova partida' : 'Próxima mão' }}</button>
+      </div>
+    } @else if (question(); as q) {
+      <div class="panel" aria-live="polite">
+        <span class="muted">{{ countingOnly() ? 'Conte olhando a mesa' : 'Mesa coberta · responda de cabeça' }}</span>
+        <h2>{{ q.text }}</h2>
+        <div class="options">
+          @for (o of q.options; track o) {
+            <button type="button" [class.picked]="chosen().includes(o)" [class.correct]="answered() !== null && q.answer.includes(o)" [attr.aria-pressed]="chosen().includes(o)" (click)="toggle(o)">{{ o }}</button>
+          }
+        </div>
+        @if (answered() === null) {
+          <button type="button" class="primary" [disabled]="!q.multiple && !chosen().length" (click)="answer()">Responder</button>
+        } @else {
+          <p [class.ok]="answered()" [class.nok]="!answered()">
+            {{ answered() ? 'Acertou!' : 'Errou. Resposta: ' + (q.answer.join(', ') || 'nenhuma') }}
+          </p>
+          <button type="button" class="primary" (click)="closeQuestion()">Continuar</button>
+        }
+      </div>
+    } @else if (!ends()) {
+      <p class="muted">Aguardando a saída…</p>
+    } @else if (level() === 'hard') {
+      <div class="only-ends">
+        <span>{{ ends()![0] }}</span>
+        <i></i>
+        <span>{{ ends()![1] }}</span>
+      </div>
+    } @else {
+      <div class="chain">
+        @for (t of round().chain; track t.left < t.right ? t.left + '-' + t.right : t.right + '-' + t.left) {
+          <app-tile [a]="t.left" [b]="t.right" [vertical]="t.left === t.right" [class.last]="isLast(t.left, t.right)" />
+        }
+      </div>
+    }
+  </div>
+
+  <div class="me us" [class.active]="myTurn()">
+    <div class="actions" data-turn="0">
+      @if (pendingTile(); as t) {
+        <span class="status">Jogar {{ label(t) }} em qual ponta?</span>
+        <button type="button" class="primary" (click)="move(t, 'left')">← {{ ends()![0] }}</button>
+        <button type="button" class="primary" (click)="move(t, 'right')">{{ ends()![1] }} →</button>
+      } @else if (next() && !delay()) {
+        <button type="button" class="primary" (click)="resume()">Continuar</button>
+      } @else if (mustPass() && !question() && !next()) {
+        <span class="status">Você não tem pedra.</span>
+        <button type="button" class="primary" (click)="passTurn()">Passar</button>
+      } @else {
+        <span class="status">{{ myTurn() ? (question() ? 'Responda para jogar' : next() ? 'Olhe a mesa…' : 'Sua vez') : over() ? 'Fim da mão' : 'Aguarde…' }}</span>
+      }
+    </div>
+    <div class="rack" aria-label="Sua mão">
+      @for (t of round().hands[0]; track label(t)) {
+        <button type="button" class="piece" [class.playable]="playable(t)" [class.selected]="pendingTile() === t" [disabled]="!playable(t)" (click)="select(t)">
+          <app-tile [a]="t.a" [b]="t.b" [vertical]="true" />
+        </button>
+      }
+    </div>
+  </div>
+</main>
+
+<div class="toolbar">
+  @if (!question() && !over()) {
+    <button type="button" class="ghost" (click)="togglePeek()">{{ peeking() ? 'Esconder' : 'Conferir' }} inferências</button>
+  }
+</div>
+
+@if (peeking() && !question()) {
+  <section class="card">
+    <h2>Inferências</h2>
+    <div class="counts">
+      @for (n of numbers; track n) {
+        <div class="count">
+          <b>{{ n }}</b>
+          <span class="bar"><i [style.width.%]="(review().counts[n] / 7) * 100"></i></span>
+          <small>{{ review().counts[n] }}/7 na mesa</small>
+        </div>
+      }
+    </div>
+    <div class="voids">
+      @for (p of others; track p) {
+        <span class="chip" [class.us]="p === 2" [class.them]="p !== 2">{{ names[p] }} não tem: <b>{{ review().voids[p - 1] }}</b></span>
+      }
+    </div>
+    <div class="scroll">
+      <table class="odds">
+        <thead>
+          <tr><th>Pedra oculta</th>@for (p of others; track p) { <th>{{ names[p] }}</th> }</tr>
+        </thead>
+        <tbody>
+          @for (row of review().odds; track label(row.tile)) {
+            <tr>
+              <th><app-tile [a]="row.tile.a" [b]="row.tile.b" /></th>
+              @for (v of row.odds; track $index) {
+                <td [class.sure]="v === 1" [class.never]="v === 0" [style.--v]="v">{{ (v * 100).toFixed(0) }}%</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">Calculado só pelos passes e pelo número de pedras em cada mão. A escolha de jogada de cada um não entra na conta.</p>
+  </section>
+}
+
+@if (!question() && (level() === 'easy' || over())) {
+  <section class="card">
+    <h2>Histórico</h2>
+    <ol class="history">
+      @for (ev of round().history; track $index) {
+        <li class="chip" [class.us]="ev.player % 2 === 0" [class.them]="ev.player % 2 === 1">
+          {{ names[ev.player] }}
+          @if (ev.tile) { <b>{{ label(ev.tile) }}</b> } @else { passou em <b>{{ ev.ends![0] }} e {{ ev.ends![1] }}</b> }
+        </li>
+      }
+    </ol>
+  </section>
+}
+
+<details class="card">
+  <summary>Seu desempenho</summary>
+  <table>
+    <tbody>
+      @for (row of statRows(); track row.name) {
+        <tr><th>{{ row.name }}</th><td>{{ row.text }}</td></tr>
+      }
+    </tbody>
+  </table>
+  <button type="button" class="ghost" (click)="resetStats()">Zerar</button>
+</details>
