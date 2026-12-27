@@ -3,13 +3,13 @@
 @theme {
   --font-sans: Nunito, system-ui, sans-serif;
   --color-ink: #38264d;
-  --color-muted: #8a7890;
+  --color-muted: #6f5d76;
   --color-page: #fbf1e4;
   --color-sand: #ecd9c6;
   --color-cream: #fdf4ec;
-  --color-raspberry: #d9486f;
+  --color-raspberry: #c93a63;
   --color-raspberry-dark: #ac2f52;
-  --color-teal: #1c8a80;
+  --color-teal: #14756c;
   --animate-wave: wave 0.9s ease-in-out infinite;
   --animate-hop: hop 0.7s ease-out, idle 1.4s ease-in-out 0.7s infinite;
   --animate-pop: pop 0.25s ease-out;
