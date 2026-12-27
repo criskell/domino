@@ -1,14 +1,13 @@
-<header class="flex flex-wrap items-end justify-between gap-3">
-  <h1 class="text-2xl font-black">Treino de dominó</h1>
-  <div class="flex flex-wrap gap-3.5">
-    <div class="grid gap-1.5" role="group" aria-label="Modo">
-      <span class="group-label">Modo</span>
-      <div class="seg">
-        @for (m of modes; track m[0]) {
-          <button type="button" [attr.aria-pressed]="mode() === m[0]" (click)="setMode(m[0])">{{ m[1] }}</button>
-        }
-      </div>
-    </div>
+<header class="flex flex-wrap items-center justify-between gap-3" [class.hidden]="!mode()">
+  <button type="button" class="flex items-center gap-3" (click)="menu()">
+    <app-tile class="-rotate-12 [--tile:18px]" [a]="6" [b]="6" [vertical]="true" />
+    <span class="text-2xl font-black">Carroça</span>
+  </button>
+  <div class="flex gap-2">
+    <button type="button" class="rounded-full bg-white px-4 py-1.5 font-bold shadow-[0_3px_0_var(--color-sand)]" [attr.aria-expanded]="settings()" (click)="settings.set(!settings())" [class.hidden]="guest()">Ajustes</button>
+    <button type="button" class="rounded-full bg-white px-4 py-1.5 font-bold shadow-[0_3px_0_var(--color-sand)]" (click)="menu()">Menu</button>
+  </div>
+  <div class="w-full flex-wrap justify-end gap-3.5" [class]="settings() && !guest() ? 'flex' : 'hidden'">
     @if (training()) {
     <div class="grid gap-1.5" role="group" aria-label="Dificuldade">
       <span class="group-label">Dificuldade</span>
@@ -49,6 +48,29 @@
   </div>
 </header>
 
+@if (!mode()) {
+  <section class="grid justify-items-center gap-8 py-10 text-center">
+    <div class="flex gap-2" aria-hidden="true">
+      <app-tile class="-rotate-12 [--tile:34px]" [a]="6" [b]="4" [vertical]="true" />
+      <app-tile class="-translate-y-3 [--face:#b9f0ec] [--edge:#6ecbc5] [--tile:34px]" [a]="6" [b]="6" [vertical]="true" />
+      <app-tile class="rotate-12 [--tile:34px]" [a]="6" [b]="5" [vertical]="true" />
+    </div>
+    <div>
+      <h1 class="text-6xl font-black">Carroça</h1>
+      <p class="mt-1 text-lg text-muted">Dominó para treinar a cabeça</p>
+    </div>
+    <div class="grid w-full max-w-4xl gap-5 sm:grid-cols-3">
+      @for (m of modes; track m.id) {
+        <button type="button" class="grid content-start justify-items-center gap-3 rounded-[28px] p-6 transition-transform hover:-translate-y-2" [class]="m.color" (click)="setMode(m.id)">
+          <app-tile class="[--face:#fff] [--tile:40px]" [a]="m.tile[0]" [b]="m.tile[1]" />
+          <span class="text-xl font-black">{{ m.title }}</span>
+          <span class="text-sm">{{ m.text }}</span>
+        </button>
+      }
+    </div>
+  </section>
+}
+
 @if (mode() === 'friends') {
   <section class="card mt-5">
     @switch (room.status()) {
@@ -87,7 +109,7 @@
           <span class="text-sm text-muted">Na sala: @for (m of room.members(); track m.id) { <b class="mr-2 text-ink">{{ m.name }}</b> }</span>
           <button type="button" class="ml-auto rounded-full border border-sand px-3 py-1 text-sm font-bold" (click)="room.toggle('mic')">{{ room.mic() ? 'Desligar microfone' : 'Ligar microfone' }}</button>
           <button type="button" class="rounded-full border border-sand px-3 py-1 text-sm font-bold" (click)="room.toggle('camera')">{{ room.camera() ? 'Desligar câmera' : 'Ligar câmera' }}</button>
-          <button type="button" class="rounded-full border border-sand px-3 py-1 text-sm font-bold" (click)="leaveRoom()">Sair</button>
+          <button type="button" class="rounded-full border border-sand px-3 py-1 text-sm font-bold" (click)="menu()">Sair</button>
         </div>
         @if (!started()) {
           @if (room.isHost()) {

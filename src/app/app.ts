@@ -10,10 +10,28 @@ import { TileView } from './tile';
 type Level = 'easy' | 'medium' | 'hard';
 type Mode = 'train' | 'bots' | 'friends';
 
-const MODES: [Mode, string][] = [
-  ['train', 'Treino'],
-  ['bots', 'Prática com bots'],
-  ['friends', 'Com amigos'],
+const MODES: { id: Mode; title: string; text: string; tile: [number, number]; color: string }[] = [
+  {
+    id: 'train',
+    title: 'Treino',
+    text: 'Conte as pedras, lembre os passes e confira suas inferências.',
+    tile: [6, 6],
+    color: 'bg-[#dcf6f4] shadow-[0_6px_0_#8fd6d1]',
+  },
+  {
+    id: 'bots',
+    title: 'Prática com bots',
+    text: 'Uma partida valendo, sem perguntas e sem ajuda.',
+    tile: [5, 3],
+    color: 'bg-[#ffeadb] shadow-[0_6px_0_#eaa98b]',
+  },
+  {
+    id: 'friends',
+    title: 'Com amigos',
+    text: 'Crie uma sala com vídeo e áudio e jogue em dupla.',
+    tile: [4, 2],
+    color: 'bg-[#fde4ea] shadow-[0_6px_0_#e795ab]',
+  },
 ];
 const invited = () => new URLSearchParams(location.hash.slice(1)).get('sala') ?? '';
 const STATS_KEY = 'domino-treino-stats';
@@ -47,7 +65,8 @@ function loadStats(): Stats {
 export class App {
   protected readonly modes = MODES;
   protected readonly invite = signal(invited());
-  protected readonly mode = signal<Mode>(invited() ? 'friends' : 'train');
+  protected readonly mode = signal<Mode | null>(invited() ? 'friends' : null);
+  protected readonly settings = signal(false);
   protected readonly started = signal(false);
   protected readonly copied = signal(false);
   protected readonly room = new Room({
@@ -57,7 +76,9 @@ export class App {
   });
   protected readonly training = computed(() => this.mode() === 'train');
   protected readonly guest = computed(() => this.mode() === 'friends' && !this.room.isHost());
-  protected readonly atTable = computed(() => this.mode() !== 'friends' || this.started());
+  protected readonly atTable = computed(() =>
+    this.mode() === 'friends' ? this.started() : this.mode() !== null,
+  );
   protected readonly names = computed(() => {
     if (this.mode() !== 'friends') return NAMES;
     const me = this.room.seat();
@@ -184,8 +205,8 @@ export class App {
     this.advance();
   }
 
-  protected setMode(mode: Mode) {
-    if (mode === this.mode()) return;
+  protected setMode(mode: Mode | null) {
+    this.settings.set(false);
     this.room.leave();
     this.room.error.set('');
     this.mode.set(mode);
@@ -200,11 +221,10 @@ export class App {
     this.room.join(this.invite(), name);
   }
 
-  protected leaveRoom() {
-    this.room.leave();
+  protected menu() {
     this.invite.set('');
     history.replaceState(null, '', location.pathname);
-    this.restart();
+    this.setMode(null);
   }
 
   protected link() {
