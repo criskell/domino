@@ -1,14 +1,54 @@
-:root {
-  color-scheme: light;
-  --ink: #38264d;
-  --muted: #8a7890;
-  --line: #f0e0d2;
-  --surface: #fdf4ec;
-  --accent: #d9486f;
-  --accent-strong: #ac2f52;
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: Nunito, system-ui, sans-serif;
+  --color-ink: #38264d;
+  --color-muted: #8a7890;
+  --color-page: #fbf1e4;
+  --color-sand: #ecd9c6;
+  --color-cream: #fdf4ec;
+  --color-raspberry: #d9486f;
+  --color-raspberry-dark: #ac2f52;
+  --color-teal: #1c8a80;
+  --animate-wave: wave 0.9s ease-in-out infinite;
+  --animate-hop: hop 0.7s ease-out, idle 1.4s ease-in-out 0.7s infinite;
+  --animate-pop: pop 0.25s ease-out;
+
+  @keyframes wave {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-8px) rotate(-7deg); }
+  }
+  @keyframes hop {
+    0% { scale: 1; rotate: 0deg; }
+    50% { scale: 1.9; translate: 0 -30px; }
+    85% { scale: 0.85; }
+    100% { scale: 1; rotate: 372deg; }
+  }
+  @keyframes idle {
+    50% { translate: 0 -6px; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.7); }
+  }
 }
-body { margin: 0; min-height: 100vh; background: #fbf1e4; color: var(--ink); font-family: Nunito, system-ui, sans-serif; font-weight: 500; }
-button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
-button:hover:not(:disabled) { background: #38264d0d; }
-button:disabled { cursor: default; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+@layer base {
+  body { @apply min-h-screen bg-page font-medium text-ink; }
+  button { @apply cursor-pointer disabled:cursor-default; }
+  :focus-visible { @apply outline-3 outline-offset-3 outline-raspberry; }
+}
+
+@layer components {
+  .group-label { @apply pl-1.5 text-[.95rem] font-extrabold; }
+  .seg { @apply flex gap-0.5 rounded-full bg-white p-1 shadow-[0_3px_0_var(--color-sand)]; }
+  .seg button { @apply rounded-full px-3 py-1 text-sm font-bold text-muted aria-pressed:bg-ink aria-pressed:text-white; }
+  .score { @apply rounded-full px-4 py-2 font-bold; }
+  .score b { @apply ml-2 text-xl font-black; }
+  .primary { @apply rounded-full bg-raspberry px-6 py-2 font-extrabold text-white shadow-[0_4px_0_var(--color-raspberry-dark)] active:enabled:translate-y-[3px] active:enabled:shadow-[0_1px_0_var(--color-raspberry-dark)] disabled:opacity-35; }
+  .card { @apply mt-3 rounded-3xl bg-white px-5 py-4 shadow-[0_4px_0_var(--color-sand)]; }
+  .cell { @apply border-b border-sand py-1.5 pr-4 text-left text-sm; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

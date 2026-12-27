@@ -29,8 +29,10 @@ function loadStats(): Stats {
   selector: 'app-root',
   imports: [TileView],
   templateUrl: './app.html',
-  styleUrl: './app.css',
-  host: { '(window:resize)': 'resized()' },
+  host: {
+    class: 'mx-auto block max-w-[1500px] px-4 pt-5 pb-12',
+    '(window:resize)': 'resized()',
+  },
 })
 export class App {
   protected readonly names = NAMES;
