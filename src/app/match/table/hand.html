@@ -1,0 +1,42 @@
+@if (room.videos()[0]; as video) {
+  <app-video
+    class="absolute bottom-4 left-4 h-18 w-28 max-sm:static"
+    [stream]="video.stream"
+    [muted]="true"
+  />
+}
+<div class="flex min-h-9 flex-wrap items-center justify-center gap-2" #actions>
+  @if (match.pendingTile(); as tile) {
+    <span class="font-extrabold">Jogar {{ label(tile) }} em qual ponta?</span>
+    <button type="button" class="primary" (click)="match.move(tile, 'left')">
+      ← {{ match.ends()?.[0] }}
+    </button>
+    <button type="button" class="primary" (click)="match.move(tile, 'right')">
+      {{ match.ends()?.[1] }} →
+    </button>
+  } @else if (canContinue()) {
+    <button type="button" class="primary" (click)="match.resume()">Continuar</button>
+  } @else if (showPass()) {
+    <span class="font-extrabold">Você não tem pedra.</span>
+    <button type="button" class="primary" (click)="match.passTurn()">Passar</button>
+  } @else {
+    <span class="font-extrabold">{{ status() }}</span>
+  }
+</div>
+<div
+  #rack
+  class="flex min-h-[90px] flex-wrap justify-center gap-2.5 px-2 pt-3 pb-1"
+  aria-label="Sua mão"
+>
+  @for (tile of match.round().hands[0]; track label(tile)) {
+    <button
+      type="button"
+      class="rounded-2xl transition-transform"
+      [class]="tileClass(tile)"
+      [disabled]="!match.canSelect(tile)"
+      (click)="match.choose(tile)"
+    >
+      <app-tile [a]="tile.a" [b]="tile.b" [vertical]="true" />
+    </button>
+  }
+</div>

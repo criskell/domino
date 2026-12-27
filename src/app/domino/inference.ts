@@ -8,7 +8,8 @@ export function voids(history: GameEvent[]): Set<number>[] {
   return out;
 }
 
-export const playedTiles = (history: GameEvent[]) => history.flatMap((e) => (e.tile ? [e.tile] : []));
+export const playedTiles = (history: GameEvent[]) =>
+  history.flatMap((e) => (e.tile ? [e.tile] : []));
 
 export function unseen(myHand: Tile[], history: GameEvent[]): Tile[] {
   const seen = [...myHand, ...playedTiles(history)];
@@ -23,9 +24,7 @@ export interface TileOdds {
 export function odds(myHand: Tile[], history: GameEvent[]): TileOdds[] {
   const tiles = unseen(myHand, history);
   const blocked = voids(history);
-  const sizes = [1, 2, 3].map(
-    (p) => 7 - history.filter((e) => e.player === p && e.tile).length,
-  );
+  const sizes = [1, 2, 3].map((p) => 7 - history.filter((e) => e.player === p && e.tile).length);
   const allowed = tiles.map((t) =>
     [1, 2, 3].map((p) => !NUMBERS.some((n) => blocked[p].has(n) && has(t, n))),
   );

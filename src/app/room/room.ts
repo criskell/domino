@@ -1,6 +1,9 @@
-import { signal } from '@angular/core';
+import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
 import { DataConnection, MediaConnection, Peer } from 'peerjs';
-import { Player, Round, Side, Tile } from '../engine/game';
+import { Player, Round, Side, Tile } from '../domino/game';
+import { NAMES } from '../domino/seats';
+import { relative } from '../domino/view';
+import { openMedia, safetyCode } from './media';
 
 export interface Member {
   seat: Player;
@@ -20,6 +23,10 @@ type Message =
   | { type: 'roster'; members: Member[]; you: Player }
   | { type: 'denied' };
 
+export interface Video {
+  stream: MediaStream;
+  code: string;
+}
 export interface RoomEvents {
   state(state: State): void;
   action(seat: Player, action: Action): void;
@@ -28,47 +35,16 @@ export interface RoomEvents {
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const PREFIX = 'domino-';
-const clean = (name: unknown) => String(name ?? '').trim().slice(0, 16) || 'Jogador';
+const clean = (name: unknown) =>
+  String(name ?? '')
+    .trim()
+    .slice(0, 16) || 'Jogador';
 
 function randomCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => ALPHABET[b % 31]).join('');
 }
 
-function silentTrack() {
-  return new AudioContext().createMediaStreamDestination().stream.getAudioTracks()[0];
-}
-
-function blankTrack() {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 4, height: 3 });
-  canvas.getContext('2d')!.fillRect(0, 0, 4, 3);
-  return canvas.captureStream(1).getVideoTracks()[0];
-}
-
-async function openMedia() {
-  const ask = (c: MediaStreamConstraints) => navigator.mediaDevices.getUserMedia(c).catch(() => null);
-  const video = { width: 320, height: 240 };
-  const both = await ask({ audio: true, video });
-  const audio = both ?? (await ask({ audio: true }));
-  const camera = both ?? (await ask({ video }));
-  return {
-    stream: new MediaStream([
-      audio?.getAudioTracks()[0] ?? silentTrack(),
-      camera?.getVideoTracks()[0] ?? blankTrack(),
-    ]),
-    hasAudio: !!audio,
-    hasVideo: !!camera,
-  };
-}
-
-async function safetyCode(connection: RTCPeerConnection) {
-  const prints = [connection.localDescription, connection.remoteDescription]
-    .map((d) => d?.sdp.match(/a=fingerprint:(.*)/)?.[1].trim() ?? '')
-    .sort()
-    .join('|');
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prints));
-  return String(new DataView(hash).getUint32(0) % 10000).padStart(4, '0');
-}
-
+@Service()
 export class Room {
   readonly status = signal<'idle' | 'connecting' | 'waiting' | 'open'>('idle');
   readonly error = signal('');
@@ -83,12 +59,39 @@ export class Room {
   readonly mic = signal(true);
   readonly camera = signal(true);
 
+  readonly names = computed(() => {
+    const me = this.seat();
+    return NAMES.map((name, position) => {
+      if (position === 0) return name;
+      const member = this.members().find((m) => m.seat === (me + position) % 4);
+      return member?.name ?? `Bot ${name}`;
+    });
+  });
+
+  readonly videos = computed(() => {
+    const me = this.seat();
+    const videos: Partial<Record<Player, Video>> = {};
+    for (const member of this.members()) {
+      const stream = member.seat === me ? this.local() : this.streams()[member.id];
+      if (!stream) continue;
+      videos[relative(member.seat, me)] = { stream, code: this.codes()[member.id] ?? '' };
+    }
+    return videos;
+  });
+
+  private events?: RoomEvents;
   private peer?: Peer;
   private links = new Map<string, DataConnection>();
   private calls = new Map<string, MediaConnection>();
   private incoming = new Map<string, MediaConnection>();
 
-  constructor(private readonly events: RoomEvents) {}
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.leave());
+  }
+
+  connect(events: RoomEvents) {
+    this.events = events;
+  }
 
   async host(name: string) {
     this.isHost.set(true);
@@ -150,7 +153,9 @@ export class Room {
     const peer = this.peer;
     this.peer = undefined;
     peer?.destroy();
-    this.local()?.getTracks().forEach((t) => t.stop());
+    this.local()
+      ?.getTracks()
+      .forEach((t) => t.stop());
     this.local.set(null);
     this.links.clear();
     this.calls.clear();
@@ -202,7 +207,7 @@ export class Room {
           { id: link.peer, name: clean(message.name) },
         ]);
       } else if (member && (message?.type === 'play' || message?.type === 'pass')) {
-        this.events.action(member.seat, message);
+        this.events?.action(member.seat, message);
       }
     });
     link.on('close', () => this.drop(link.peer));
@@ -223,7 +228,7 @@ export class Room {
         ?.send({ type: 'roster', members: this.members(), you: member.seat });
     }
     this.connectMedia();
-    this.events.seats();
+    this.events?.seats();
   }
 
   private fromHost(message: Message) {
@@ -233,7 +238,7 @@ export class Room {
       this.status.set('open');
       this.connectMedia();
     } else if (message.type === 'state') {
-      this.events.state(message);
+      this.events?.state(message);
     } else if (message.type === 'denied') {
       this.fail('O anfitrião não aceitou a entrada.');
     }

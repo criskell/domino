@@ -1,0 +1,102 @@
+@switch (room.status()) {
+  @case ('idle') {
+    <h2 class="heading mb-2">{{ match.invite() ? 'Entrar na sala' : 'Criar uma sala' }}</h2>
+    <form class="flex flex-wrap items-center gap-3" (submit)="enterRoom($event)">
+      <input
+        class="rounded-full border border-sand px-4 py-2"
+        placeholder="Seu nome"
+        aria-label="Seu nome"
+        [formField]="profileForm.name"
+      />
+      <button type="submit" class="primary">{{ match.invite() ? 'Entrar' : 'Criar sala' }}</button>
+    </form>
+    @if (room.error()) {
+      <p class="mt-2 font-bold text-raspberry-dark" role="alert">{{ room.error() }}</p>
+    }
+    <p class="mt-3 text-sm text-muted">
+      O navegador vai pedir câmera e microfone. A conversa vai criptografada, direto entre os
+      jogadores, e o jogo não grava nada. O servidor público do PeerJS é usado só para apresentar os
+      navegadores, e quem está na sala pode ver o seu endereço IP.
+    </p>
+  }
+  @case ('connecting') {
+    <p class="text-muted">Conectando… libere a câmera e o microfone se o navegador pedir.</p>
+  }
+  @case ('waiting') {
+    <p class="text-muted">Pedido enviado. Aguardando o anfitrião aceitar…</p>
+  }
+  @case ('open') {
+    @if (room.isHost()) {
+      <div class="flex flex-wrap items-center gap-3">
+        <input
+          class="min-w-0 flex-1 rounded-full border border-sand px-4 py-2 text-sm"
+          readonly
+          aria-label="Link da sala"
+          [value]="link()"
+          #invitation
+          (focus)="invitation.select()"
+        />
+        <button type="button" class="primary" (click)="copyLink()">
+          {{ copied() ? 'Copiado' : 'Copiar convite' }}
+        </button>
+      </div>
+      @for (request of room.requests(); track request.id) {
+        <div class="mt-3 flex flex-wrap items-center gap-2" role="alert">
+          <b>{{ request.name }}</b> quer entrar como
+          @for (free of freeSeats(); track free.seat) {
+            <button type="button" class="outlined" (click)="room.approve(request.id, free.seat)">
+              {{ free.name }}
+            </button>
+          }
+          <button
+            type="button"
+            class="px-3 py-1 text-sm text-raspberry-dark"
+            (click)="room.reject(request.id)"
+          >
+            recusar
+          </button>
+        </div>
+      }
+    }
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <span class="text-sm text-muted">
+        Na sala:
+        @for (member of room.members(); track member.id) {
+          <b class="mr-2 text-ink">{{ member.name }}</b>
+        }
+      </span>
+      <button type="button" class="outlined ml-auto" (click)="room.toggle('mic')">
+        {{ room.mic() ? 'Desligar microfone' : 'Ligar microfone' }}
+      </button>
+      <button type="button" class="outlined" (click)="room.toggle('camera')">
+        {{ room.camera() ? 'Desligar câmera' : 'Ligar câmera' }}
+      </button>
+      <button type="button" class="outlined" (click)="match.backToMenu()">Sair</button>
+    </div>
+    @if (!match.started()) {
+      @if (room.isHost()) {
+        <button type="button" class="primary mt-3" (click)="match.startMatch()">
+          Começar partida
+        </button>
+        <span class="ml-3 text-sm text-muted">Lugares vazios ficam com bots.</span>
+      } @else {
+        <p class="mt-3 text-muted">Aguardando o anfitrião começar…</p>
+      }
+      <div class="mt-3 flex flex-wrap gap-3">
+        @for (position of positions; track position) {
+          @if (room.videos()[position]; as video) {
+            <figure class="text-center">
+              <app-video class="h-30 w-40" [stream]="video.stream" [muted]="position === 0" />
+              <figcaption class="text-xs text-muted">
+                {{ match.names()[position] }}
+                @if (video.code) {
+                  · código {{ video.code }}
+                }
+              </figcaption>
+            </figure>
+          }
+        }
+      </div>
+    }
+  }
+}

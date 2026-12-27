@@ -1,4 +1,3 @@
-
 export interface Tile {
   a: number;
   b: number;
@@ -78,15 +77,15 @@ export const canPlay = (round: Round, p: Player) =>
 
 export function play(round: Round, tile: Tile, side: Side): Round {
   const p = round.turn;
-  if (round.result || !round.hands[p].some((t) => same(t, tile))) throw new Error('jogada inválida');
+  if (round.result || !round.hands[p].some((t) => same(t, tile)))
+    throw new Error('jogada inválida');
   if (!sidesFor(round, tile).includes(side)) throw new Error('pedra não encaixa');
 
   const e = ends(round.chain);
   const other = (n: number) => (tile.a === n ? tile.b : tile.a);
   let chain: Placed[];
   if (!e) chain = [{ left: tile.a, right: tile.b, player: p }];
-  else if (side === 'left')
-    chain = [{ left: other(e[0]), right: e[0], player: p }, ...round.chain];
+  else if (side === 'left') chain = [{ left: other(e[0]), right: e[0], player: p }, ...round.chain];
   else chain = [...round.chain, { left: e[1], right: other(e[1]), player: p }];
 
   const hands = round.hands.map((h, i) => (i === p ? h.filter((t) => !same(t, tile)) : h));

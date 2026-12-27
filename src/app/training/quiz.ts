@@ -1,7 +1,6 @@
-import { ALL_TILES, NUMBERS, Round, Tile, has, label } from './game';
-import { odds, otherPlayers, playedTiles, unseen, voids } from './inference';
-
-export const NAMES = ['Você', 'Direita', 'Parceiro', 'Esquerda'];
+import { NAMES } from '../domino/seats';
+import { ALL_TILES, NUMBERS, Round, Tile, has, label } from '../domino/game';
+import { odds, otherPlayers, playedTiles, unseen, voids } from '../domino/inference';
 
 export const KINDS = {
   count: 'Contagem de um número',

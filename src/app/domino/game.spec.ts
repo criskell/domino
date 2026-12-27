@@ -1,7 +1,7 @@
 import { ALL_TILES, Round, canPlay, deal, has, pass, play, same } from './game';
 import { chooseMove } from './bot';
 import { odds, voids } from './inference';
-import { makeQuestion } from './quiz';
+import { makeQuestion } from '../training/quiz';
 
 function seeded(seed: number) {
   return () => (seed = (seed * 48271) % 2147483647) / 2147483647;

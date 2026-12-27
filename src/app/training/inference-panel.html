@@ -1,0 +1,51 @@
+<h2 class="heading mb-3">Inferências</h2>
+<div class="grid grid-cols-[repeat(auto-fit,minmax(80px,1fr))] gap-3">
+  @for (n of numbers; track n) {
+    <div class="grid gap-1">
+      <b class="text-lg">{{ n }}</b>
+      <span class="h-[3px] bg-sand">
+        <i class="block h-full bg-[#5fc4bd]" [style.width.%]="(counts()[n] / 7) * 100"></i>
+      </span>
+      <small class="text-xs text-muted">{{ counts()[n] }}/7 na mesa</small>
+    </div>
+  }
+</div>
+<div class="my-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+  @for (player of others; track player) {
+    <span>
+      {{ match.names()[player] }} não tem: <b class="text-ink">{{ missing()[player - 1] }}</b>
+    </span>
+  }
+</div>
+<div class="overflow-x-auto">
+  <table class="w-full tabular-nums [--tile:16px]">
+    <thead class="text-muted">
+      <tr>
+        <th class="cell w-22 font-normal">Pedra oculta</th>
+        @for (player of others; track player) {
+          <th class="cell font-normal">{{ match.names()[player] }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track label(row.tile)) {
+        <tr>
+          <th class="cell"><app-tile [a]="row.tile.a" [b]="row.tile.b" /></th>
+          @for (chance of row.odds; track $index) {
+            <td
+              class="cell bg-[rgb(226_188_98/calc(var(--v)*.7))] text-center!"
+              [class]="cellClass(chance)"
+              [style.--v]="chance"
+            >
+              {{ (chance * 100).toFixed(0) }}%
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+<p class="mt-3 text-sm text-muted">
+  Calculado só pelos passes e pelo número de pedras em cada mão. A escolha de jogada de cada um não
+  entra na conta.
+</p>
