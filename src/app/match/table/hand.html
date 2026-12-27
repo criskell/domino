@@ -16,11 +16,13 @@
     </button>
   } @else if (canContinue()) {
     <button type="button" class="primary" (click)="match.resume()">Continuar</button>
-  } @else if (showPass()) {
-    <span class="font-extrabold">Você não tem pedra.</span>
-    <button type="button" class="primary" (click)="match.passTurn()">Passar</button>
   } @else {
-    <span class="font-extrabold">{{ status() }}</span>
+    <span class="font-extrabold" aria-live="polite">
+      {{ showPass() && match.highlight() ? 'Você não tem pedra.' : status() }}
+    </span>
+    @if (showPass()) {
+      <button type="button" class="primary" (click)="tryPass()">Passar</button>
+    }
   }
 </div>
 <div
@@ -33,8 +35,9 @@
       type="button"
       class="rounded-2xl transition-transform"
       [class]="tileClass(tile)"
-      [disabled]="!match.canSelect(tile)"
-      (click)="match.choose(tile)"
+      [disabled]="isDisabled(tile)"
+      (click)="chooseTile(tile)"
+      (animationend)="rejected.set(null)"
     >
       <app-tile [a]="tile.a" [b]="tile.b" [vertical]="true" />
     </button>

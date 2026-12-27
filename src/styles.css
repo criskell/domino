@@ -13,6 +13,7 @@
   --animate-wave: wave 0.9s ease-in-out infinite;
   --animate-hop: hop 0.7s ease-out, idle 1.4s ease-in-out 0.7s infinite;
   --animate-pop: pop 0.25s ease-out;
+  --animate-shake: shake 0.35s ease-in-out;
 
   @keyframes wave {
     0%,
@@ -44,6 +45,14 @@
   @keyframes idle {
     50% {
       translate: 0 -6px;
+    }
+  }
+  @keyframes shake {
+    25% {
+      translate: -6px 0;
+    }
+    75% {
+      translate: 6px 0;
     }
   }
   @keyframes pop {

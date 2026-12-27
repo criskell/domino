@@ -19,6 +19,10 @@ const FREQUENCIES: Option<number>[] = [
   { value: 2, label: '2ª' },
   { value: 1, label: 'Toda' },
 ];
+const HIGHLIGHTS: Option<boolean>[] = [
+  { value: true, label: 'Sim', hint: 'Marca as pedras que encaixam' },
+  { value: false, label: 'Não', hint: 'Você descobre quais encaixam' },
+];
 const ON_CLICK: Option<number> = { value: 0, label: 'No clique' };
 const SPEEDS: Option<number>[] = [
   { value: 3500, label: 'Lento' },
@@ -36,19 +40,12 @@ const SPEEDS: Option<number>[] = [
       <span class="text-2xl font-black">Carroça</span>
     </button>
     <div class="flex gap-2">
-      @if (!match.isGuest()) {
-        <button
-          type="button"
-          class="pill"
-          [attr.aria-expanded]="open()"
-          (click)="open.set(!open())"
-        >
-          Ajustes
-        </button>
-      }
+      <button type="button" class="pill" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+        Ajustes
+      </button>
       <button type="button" class="pill" (click)="match.backToMenu()">Menu</button>
     </div>
-    @if (open() && !match.isGuest()) {
+    @if (open()) {
       <div class="flex w-full flex-wrap justify-end gap-3.5">
         @if (match.isTraining()) {
           <app-segmented
@@ -71,11 +68,19 @@ const SPEEDS: Option<number>[] = [
           />
         }
         <app-segmented
-          label="Ritmo"
-          [options]="speeds()"
-          [selected]="match.delay()"
-          (choose)="match.setSpeed($event)"
+          label="Destacar jogadas"
+          [options]="highlights"
+          [selected]="match.highlight()"
+          (choose)="match.highlight.set($event)"
         />
+        @if (!match.isGuest()) {
+          <app-segmented
+            label="Ritmo"
+            [options]="speeds()"
+            [selected]="match.delay()"
+            (choose)="match.setSpeed($event)"
+          />
+        }
       </div>
     }
   `,
@@ -87,6 +92,7 @@ export class Header {
   protected readonly levels = LEVELS;
   protected readonly drills = DRILLS;
   protected readonly frequencies = FREQUENCIES;
+  protected readonly highlights = HIGHLIGHTS;
   protected readonly speeds = computed(() =>
     this.match.mode() === 'friends' ? SPEEDS : [ON_CLICK, ...SPEEDS],
   );

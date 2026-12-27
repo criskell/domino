@@ -44,6 +44,7 @@ export class MatchStore {
     source: this.round,
     computation: () => null,
   });
+  readonly highlight = signal(true);
   readonly delay = this.pacer.delay;
   readonly waiting = computed(() => this.pacer.pending() !== null);
 
@@ -125,13 +126,10 @@ export class MatchStore {
     this.broadcast();
   }
 
-  canSelect(tile: Tile) {
-    return (
-      this.myTurn() &&
-      !this.training.question() &&
-      !this.waiting() &&
-      sidesFor(this.round(), tile).length > 0
-    );
+  readonly canAct = computed(() => this.myTurn() && !this.training.question() && !this.waiting());
+
+  fits(tile: Tile) {
+    return sidesFor(this.round(), tile).length > 0;
   }
 
   choose(tile: Tile) {
