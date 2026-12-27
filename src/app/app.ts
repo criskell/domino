@@ -3,9 +3,19 @@ import { chooseMove } from './engine/bot';
 import { GameEvent, NUMBERS, Player, Round, Side, Tile, canPlay, deal, ends, has, label, pass, play, sidesFor } from './engine/game';
 import { odds, otherPlayers, playedTiles, voids } from './engine/inference';
 import { COUNTING, KINDS, Kind, NAMES, Question, Stats, isRight, makeQuestion } from './engine/quiz';
+import { relative, scoreFor, viewFor } from './engine/view';
+import { Action, Room, State } from './net/room';
 import { TileView } from './tile';
 
 type Level = 'easy' | 'medium' | 'hard';
+type Mode = 'train' | 'bots' | 'friends';
+
+const MODES: [Mode, string][] = [
+  ['train', 'Treino'],
+  ['bots', 'Prática com bots'],
+  ['friends', 'Com amigos'],
+];
+const invited = () => new URLSearchParams(location.hash.slice(1)).get('sala') ?? '';
 const STATS_KEY = 'domino-treino-stats';
 const TARGET = 6;
 
@@ -35,7 +45,39 @@ function loadStats(): Stats {
   },
 })
 export class App {
-  protected readonly names = NAMES;
+  protected readonly modes = MODES;
+  protected readonly invite = signal(invited());
+  protected readonly mode = signal<Mode>(invited() ? 'friends' : 'train');
+  protected readonly started = signal(false);
+  protected readonly copied = signal(false);
+  protected readonly room = new Room({
+    state: (state) => this.receive(state),
+    action: (seat, action) => this.remote(seat, action),
+    seats: () => this.seatsChanged(),
+  });
+  protected readonly training = computed(() => this.mode() === 'train');
+  protected readonly guest = computed(() => this.mode() === 'friends' && !this.room.isHost());
+  protected readonly atTable = computed(() => this.mode() !== 'friends' || this.started());
+  protected readonly names = computed(() => {
+    if (this.mode() !== 'friends') return NAMES;
+    const me = this.room.seat();
+    return NAMES.map((_, r) => {
+      if (r === 0) return 'Você';
+      return this.room.members().find((m) => m.seat === (me + r) % 4)?.name ?? `Bot ${NAMES[r]}`;
+    });
+  });
+  protected readonly videos = computed(() => {
+    const me = this.room.seat();
+    const streams = this.room.streams();
+    return this.room.members().reduce<Record<number, { stream: MediaStream; code: string }>>(
+      (all, m) => {
+        const stream = m.seat === me ? this.room.local() : streams[m.id];
+        if (stream) all[relative(m.seat, me)] = { stream, code: this.room.codes()[m.id] ?? '' };
+        return all;
+      },
+      {},
+    );
+  });
   protected readonly numbers = NUMBERS;
   protected readonly others = otherPlayers;
   protected readonly label = label;
@@ -123,21 +165,138 @@ export class App {
       this.width();
       this.level();
       this.question();
+      this.atTable();
+      this.videos();
       const { turn, history } = this.round();
       const target = this.host.nativeElement.querySelector<HTMLElement>(`[data-turn="${turn}"]`);
       if (target && history) {
         this.marker.set(
           turn === 0
-            ? { x: target.offsetLeft - 36, y: target.offsetTop + 22 }
+            ? { x: target.offsetLeft - 46, y: target.offsetTop + 22 }
             : { x: target.offsetLeft + target.offsetWidth + 4, y: target.offsetTop },
         );
       }
     });
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.timer);
+      this.room.leave();
+    });
     this.advance();
   }
 
+  protected setMode(mode: Mode) {
+    if (mode === this.mode()) return;
+    this.room.leave();
+    this.room.error.set('');
+    this.mode.set(mode);
+    this.restart();
+  }
+
+  protected hostRoom(name: string) {
+    this.room.host(name);
+  }
+
+  protected joinRoom(name: string) {
+    this.room.join(this.invite(), name);
+  }
+
+  protected leaveRoom() {
+    this.room.leave();
+    this.invite.set('');
+    history.replaceState(null, '', location.pathname);
+    this.restart();
+  }
+
+  protected link() {
+    return `${location.origin}${location.pathname}#sala=${this.room.code()}`;
+  }
+
+  protected async copyLink() {
+    await navigator.clipboard.writeText(this.link());
+    this.copied.set(true);
+  }
+
+  protected freeSeats() {
+    const taken = this.room.members().map((m) => m.seat);
+    const seats: { seat: Player; name: string }[] = [
+      { seat: 2, name: 'meu parceiro' },
+      { seat: 1, name: 'adversário à direita' },
+      { seat: 3, name: 'adversário à esquerda' },
+    ];
+    return seats.filter((s) => !taken.includes(s.seat));
+  }
+
+  protected startMatch() {
+    this.restart();
+    this.started.set(true);
+    this.advance();
+    this.broadcast();
+  }
+
+  private restart() {
+    if (this.mode() === 'friends' && !this.delay()) this.delay.set(2200);
+    clearTimeout(this.timer);
+    this.started.set(false);
+    this.score.set([0, 0]);
+    this.round.set(deal(null));
+    this.resetRound();
+    if (this.mode() !== 'friends') this.advance();
+  }
+
+  private resetRound() {
+    this.myTurns = 0;
+    this.next.set(null);
+    this.peeks.set(0);
+    this.peeking.set(false);
+    this.question.set(null);
+    this.pendingTile.set(null);
+  }
+
+  private broadcast() {
+    if (this.mode() !== 'friends' || !this.room.isHost() || !this.started()) return;
+    for (const member of this.room.members().slice(1)) {
+      this.room.sendState(member, {
+        type: 'state',
+        round: viewFor(this.round(), member.seat),
+        score: scoreFor(this.score(), member.seat),
+      });
+    }
+  }
+
+  private receive({ round, score }: State) {
+    if (!this.started() || round.history.length === 0) this.resetRound();
+    this.pendingTile.set(null);
+    this.round.set(round);
+    this.score.set(score);
+    this.started.set(true);
+  }
+
+  private remote(seat: Player, action: Action) {
+    const round = this.round();
+    if (!this.started() || round.turn !== seat || round.result) return;
+    try {
+      if (action.type === 'pass') this.apply(pass(round));
+      else {
+        const tile = round.hands[seat].find((t) => t.a === action.tile.a && t.b === action.tile.b);
+        if (tile) this.apply(play(round, tile, action.side));
+      }
+    } catch {
+      this.broadcast();
+    }
+  }
+
+  private seatsChanged() {
+    if (!this.started()) return;
+    this.advance();
+    this.broadcast();
+  }
+
+  private isHuman(seat: Player) {
+    return this.mode() === 'friends' && this.room.members().some((m) => m.seat === seat);
+  }
+
   protected newRound() {
+    if (this.guest()) return;
     const previous = this.over();
     if (this.champion() >= 0) {
       this.score.set([0, 0]);
@@ -220,11 +379,13 @@ export class App {
 
   protected move(tile: Tile, side: Side) {
     this.pendingTile.set(null);
-    this.apply(play(this.round(), tile, side));
+    if (this.guest()) this.room.send({ type: 'play', tile, side });
+    else this.apply(play(this.round(), tile, side));
   }
 
   protected passTurn() {
-    this.apply(pass(this.round()));
+    if (this.guest()) this.room.send({ type: 'pass' });
+    else this.apply(pass(this.round()));
   }
 
   protected togglePeek() {
@@ -265,13 +426,15 @@ export class App {
       this.score.update((s) => s.map((v, i) => (i === result.team ? v + result.points : v)) as [number, number]);
     }
     this.advance();
+    this.broadcast();
   }
 
   private advance() {
     clearTimeout(this.timer);
     this.next.set(null);
-    if (this.over()) return;
+    if (this.over() || this.guest() || !this.atTable()) return;
     if (this.round().turn !== 0) {
+      if (this.isHuman(this.round().turn)) return;
       this.pause(() => {
         const choice = chooseMove(this.round());
         this.apply(choice ? play(this.round(), choice.tile, choice.side) : pass(this.round()));
@@ -279,7 +442,7 @@ export class App {
       return;
     }
     this.myTurns++;
-    const every = this.quizEvery();
+    const every = this.training() ? this.quizEvery() : 0;
     if (every && this.round().history.length >= 3 && this.myTurns % every === 0) {
       this.pause(() => {
         this.peeking.set(false);

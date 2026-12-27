@@ -1,6 +1,15 @@
 <header class="flex flex-wrap items-end justify-between gap-3">
   <h1 class="text-2xl font-black">Treino de dominó</h1>
   <div class="flex flex-wrap gap-3.5">
+    <div class="grid gap-1.5" role="group" aria-label="Modo">
+      <span class="group-label">Modo</span>
+      <div class="seg">
+        @for (m of modes; track m[0]) {
+          <button type="button" [attr.aria-pressed]="mode() === m[0]" (click)="setMode(m[0])">{{ m[1] }}</button>
+        }
+      </div>
+    </div>
+    @if (training()) {
     <div class="grid gap-1.5" role="group" aria-label="Dificuldade">
       <span class="group-label">Dificuldade</span>
       <div class="seg">
@@ -24,17 +33,86 @@
         }
       </div>
     </div>
+    }
+    @if (!guest()) {
     <div class="grid gap-1.5" role="group" aria-label="Ritmo">
       <span class="group-label">Ritmo</span>
       <div class="seg">
         @for (s of speeds; track s[0]) {
-          <button type="button" [attr.aria-pressed]="delay() === s[0]" (click)="setSpeed(s[0])">{{ s[1] }}</button>
+          @if (s[0] || mode() !== 'friends') {
+            <button type="button" [attr.aria-pressed]="delay() === s[0]" (click)="setSpeed(s[0])">{{ s[1] }}</button>
+          }
         }
       </div>
     </div>
+    }
   </div>
 </header>
 
+@if (mode() === 'friends') {
+  <section class="card mt-5">
+    @switch (room.status()) {
+      @case ('idle') {
+        <h2 class="mb-2 text-lg font-extrabold">{{ invite() ? 'Entrar na sala' : 'Criar uma sala' }}</h2>
+        <div class="flex flex-wrap items-center gap-3">
+          <input #name class="rounded-full border border-sand px-4 py-2" maxlength="16" placeholder="Seu nome" aria-label="Seu nome" />
+          @if (invite()) {
+            <button type="button" class="primary" (click)="joinRoom(name.value)">Entrar</button>
+          } @else {
+            <button type="button" class="primary" (click)="hostRoom(name.value)">Criar sala</button>
+          }
+        </div>
+        @if (room.error()) { <p class="mt-2 font-bold text-raspberry-dark" role="alert">{{ room.error() }}</p> }
+        <p class="mt-3 text-sm text-muted">O navegador vai pedir câmera e microfone. A conversa vai criptografada, direto entre os jogadores, e o jogo não grava nada. O servidor público do PeerJS é usado só para apresentar os navegadores, e quem está na sala pode ver o seu endereço IP.</p>
+      }
+      @case ('connecting') { <p class="text-muted">Conectando… libere a câmera e o microfone se o navegador pedir.</p> }
+      @case ('waiting') { <p class="text-muted">Pedido enviado. Aguardando o anfitrião aceitar…</p> }
+      @case ('open') {
+        @if (room.isHost()) {
+          <div class="flex flex-wrap items-center gap-3">
+            <input class="min-w-0 flex-1 rounded-full border border-sand px-4 py-2 text-sm" readonly [value]="link()" aria-label="Link da sala" (focus)="$any($event.target).select()" />
+            <button type="button" class="primary" (click)="copyLink()">{{ copied() ? 'Copiado' : 'Copiar convite' }}</button>
+          </div>
+          @for (r of room.requests(); track r.id) {
+            <div class="mt-3 flex flex-wrap items-center gap-2" role="alert">
+              <b>{{ r.name }}</b> quer entrar como
+              @for (f of freeSeats(); track f.seat) {
+                <button type="button" class="rounded-full border border-sand px-3 py-1 text-sm font-bold" (click)="room.approve(r.id, f.seat)">{{ f.name }}</button>
+              }
+              <button type="button" class="px-3 py-1 text-sm text-raspberry-dark" (click)="room.reject(r.id)">recusar</button>
+            </div>
+          }
+        }
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <span class="text-sm text-muted">Na sala: @for (m of room.members(); track m.id) { <b class="mr-2 text-ink">{{ m.name }}</b> }</span>
+          <button type="button" class="ml-auto rounded-full border border-sand px-3 py-1 text-sm font-bold" (click)="room.toggle('mic')">{{ room.mic() ? 'Desligar microfone' : 'Ligar microfone' }}</button>
+          <button type="button" class="rounded-full border border-sand px-3 py-1 text-sm font-bold" (click)="room.toggle('camera')">{{ room.camera() ? 'Desligar câmera' : 'Ligar câmera' }}</button>
+          <button type="button" class="rounded-full border border-sand px-3 py-1 text-sm font-bold" (click)="leaveRoom()">Sair</button>
+        </div>
+        @if (!started()) {
+          @if (room.isHost()) {
+            <button type="button" class="primary mt-3" (click)="startMatch()">Começar partida</button>
+            <span class="ml-3 text-sm text-muted">Lugares vazios ficam com bots.</span>
+          } @else {
+            <p class="mt-3 text-muted">Aguardando o anfitrião começar…</p>
+          }
+          <div class="mt-3 flex flex-wrap gap-3">
+            @for (r of [0, 1, 2, 3]; track r) {
+              @if (videos()[r]; as v) {
+                <figure class="text-center">
+                  <video class="h-30 w-40 rounded-2xl bg-ink object-cover" autoplay playsinline [muted]="r === 0" [srcObject]="v.stream"></video>
+                  <figcaption class="text-xs text-muted">{{ names()[r] }}@if (v.code) { · código {{ v.code }} }</figcaption>
+                </figure>
+              }
+            }
+          </div>
+        }
+      }
+    }
+  </section>
+}
+
+@if (atTable()) {
 <section class="mt-5 mb-4 flex items-center gap-2.5 max-sm:flex-wrap" aria-label="Placar">
   <span class="score bg-[#bfeeea] shadow-[0_4px_0_#8fd6d1]">Nós <b>{{ score()[0] }}</b></span>
   <span class="score bg-[#f9c3d0] shadow-[0_4px_0_#e795ab]">Eles <b>{{ score()[1] }}</b></span>
@@ -53,12 +131,16 @@
       [style.grid-area]="seat.place"
       [attr.data-active]="!over() && round().turn === seat.player ? '' : null"
     >
+      @if (videos()[seat.player]; as v) {
+        <video class="h-18 w-full max-w-28 rounded-xl bg-ink object-cover" autoplay playsinline [srcObject]="v.stream"></video>
+        @if (v.code) { <small class="text-[.65rem] text-muted">código {{ v.code }}</small> }
+      }
       <div
         class="rounded-2xl px-4 py-1.5 transition group-data-active:scale-106 group-data-active:shadow-[0_0_0_3px_var(--color-ink)] max-sm:px-2.5"
         [class]="seat.player === 2 ? 'bg-[#dcf6f4]' : 'bg-[#fde4ea]'"
         [attr.data-turn]="seat.player"
       >
-        <strong class="block text-sm font-extrabold">{{ names[seat.player] }}</strong>
+        <strong class="block text-sm font-extrabold">{{ names()[seat.player] }}</strong>
         <small class="block text-xs text-muted">{{ round().hands[seat.player].length }} {{ round().hands[seat.player].length === 1 ? 'pedra' : 'pedras' }}</small>
       </div>
       <div class="backs flex min-h-9 justify-center gap-[3px] pt-1 max-sm:gap-0.5" aria-hidden="true">
@@ -92,7 +174,7 @@
     </div>
   }
 
-  <div class="grid min-h-80 place-items-center content-center gap-4.5 [grid-area:board]" aria-label="Mesa">
+  <div class="grid min-h-64 place-items-center content-center gap-4.5 [grid-area:board]" aria-label="Mesa">
     @if (over() || (question() && countingOnly())) {
       <div class="chain flex flex-wrap items-center justify-center gap-x-[3px] gap-y-2.5">
         @for (t of round().chain; track $index) {
@@ -101,11 +183,11 @@
       </div>
     }
     @if (!question() && !over() && justPassed(); as p) {
-      <p class="rounded-2xl bg-[#fde4ea] px-5 py-2.5 text-lg font-extrabold text-raspberry-dark shadow-[0_4px_0_#e795ab]" role="status"><b>{{ names[p.player] }}</b> passou: {{ p.text }}</p>
+      <p class="rounded-2xl bg-[#fde4ea] px-5 py-2.5 text-lg font-extrabold text-raspberry-dark shadow-[0_4px_0_#e795ab]" role="status"><b>{{ names()[p.player] }}</b> passou: {{ p.text }}</p>
     }
     @if (over(); as result) {
       <div class="grid w-full max-w-lg animate-pop justify-items-center gap-3 rounded-3xl bg-cream p-5 text-center [--tile:22px]">
-        <span class="text-sm text-muted">{{ result.reason }}@if (result.player !== null) { · {{ names[result.player] }} }</span>
+        <span class="text-sm text-muted">{{ result.reason }}@if (result.player !== null) { · {{ names()[result.player] }} }</span>
         <h2 class="text-lg font-extrabold">
           @if (champion() >= 0) {
             {{ champion() === 0 ? 'Sua dupla venceu a partida!' : 'Os adversários venceram.' }}
@@ -117,12 +199,16 @@
         </h2>
         @for (p of others; track p) {
           <div class="flex flex-wrap items-center justify-center gap-1">
-            <span class="mr-1 w-18 text-right text-[.8rem] text-muted">{{ names[p] }}</span>
+            <span class="mr-1 w-18 text-right text-[.8rem] text-muted">{{ names()[p] }}</span>
             @for (t of round().hands[p]; track label(t)) { <app-tile [a]="t.a" [b]="t.b" /> } @empty { <em class="text-sm text-muted">bateu</em> }
           </div>
         }
-        <p class="text-sm text-muted">Você conferiu as inferências {{ peeks() }} vez(es).</p>
-        <button type="button" class="primary" (click)="newRound()">{{ champion() >= 0 ? 'Nova partida' : 'Próxima mão' }}</button>
+        @if (training()) { <p class="text-sm text-muted">Você conferiu as inferências {{ peeks() }} vez(es).</p> }
+        @if (guest()) {
+          <p class="text-sm text-muted">Aguardando o anfitrião.</p>
+        } @else {
+          <button type="button" class="primary" (click)="newRound()">{{ champion() >= 0 ? 'Nova partida' : 'Próxima mão' }}</button>
+        }
       </div>
     } @else if (question(); as q) {
       <div class="grid w-full max-w-lg animate-pop justify-items-center gap-3 rounded-3xl bg-cream p-5 text-center" aria-live="polite">
@@ -150,7 +236,7 @@
       </div>
     } @else if (!ends()) {
       <p class="text-sm text-muted">Aguardando a saída…</p>
-    } @else if (level() === 'hard') {
+    } @else if (training() && level() === 'hard') {
       <div class="flex gap-10">
         @for (n of ends()!; track $index) {
           <span class="grid size-[90px] place-items-center rounded-3xl bg-[#fbeee4] text-5xl font-black shadow-[0_6px_0_#eaa98b]">{{ n }}</span>
@@ -166,6 +252,9 @@
   </div>
 
   <div class="grid justify-items-center gap-2.5 [--tile:62px] [grid-area:me] max-sm:[--tile:34px]!">
+    @if (videos()[0]; as v) {
+      <video class="absolute bottom-4 left-4 h-18 w-28 rounded-xl bg-ink object-cover max-sm:static" autoplay playsinline muted [muted]="true" [srcObject]="v.stream"></video>
+    }
     <div class="flex min-h-9 flex-wrap items-center justify-center gap-2" data-turn="0">
       @if (pendingTile(); as t) {
         <span class="font-extrabold">Jogar {{ label(t) }} em qual ponta?</span>
@@ -197,12 +286,14 @@
 </main>
 
 <div class="mt-5 mb-1.5 flex min-h-9 justify-end">
-  @if (!question() && !over()) {
+  @if (training() && !question() && !over()) {
     <button type="button" class="rounded-full bg-white px-4 py-1.5 font-bold shadow-[0_3px_0_var(--color-sand)]" (click)="togglePeek()">{{ peeking() ? 'Esconder' : 'Conferir' }} inferências</button>
   }
 </div>
 
-@if (peeking() && !question()) {
+}
+
+@if (training() && peeking() && !question()) {
   <section class="card">
     <h2 class="mb-3 text-lg font-extrabold">Inferências</h2>
     <div class="grid grid-cols-[repeat(auto-fit,minmax(80px,1fr))] gap-3">
@@ -216,13 +307,13 @@
     </div>
     <div class="my-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
       @for (p of others; track p) {
-        <span>{{ names[p] }} não tem: <b class="text-ink">{{ review().voids[p - 1] }}</b></span>
+        <span>{{ names()[p] }} não tem: <b class="text-ink">{{ review().voids[p - 1] }}</b></span>
       }
     </div>
     <div class="overflow-x-auto">
       <table class="w-full tabular-nums [--tile:16px]">
         <thead class="text-muted">
-          <tr><th class="cell w-22 font-normal">Pedra oculta</th>@for (p of others; track p) { <th class="cell font-normal">{{ names[p] }}</th> }</tr>
+          <tr><th class="cell w-22 font-normal">Pedra oculta</th>@for (p of others; track p) { <th class="cell font-normal">{{ names()[p] }}</th> }</tr>
         </thead>
         <tbody>
           @for (row of review().odds; track label(row.tile)) {
@@ -240,13 +331,13 @@
   </section>
 }
 
-@if (!question() && (level() === 'easy' || over())) {
+@if (atTable() && !question() && ((training() && level() === 'easy') || over())) {
   <section class="card">
     <h2 class="mb-3 text-lg font-extrabold">Histórico</h2>
     <ol class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
       @for (ev of round().history; track $index) {
         <li>
-          {{ names[ev.player] }}
+          {{ names()[ev.player] }}
           @if (ev.tile) { <b class="text-ink">{{ label(ev.tile) }}</b> } @else { passou em <b class="text-ink">{{ ev.ends![0] }} e {{ ev.ends![1] }}</b> }
         </li>
       }
@@ -254,6 +345,7 @@
   </section>
 }
 
+@if (training()) {
 <details class="card">
   <summary class="cursor-pointer text-sm font-extrabold">Seu desempenho</summary>
   <table class="my-3">
@@ -265,3 +357,4 @@
   </table>
   <button type="button" class="rounded-lg border border-sand px-3.5 py-1.5" (click)="resetStats()">Zerar</button>
 </details>
+}
